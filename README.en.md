@@ -26,4 +26,4 @@ uvicorn drug_interaction.iface.web:app --reload
 
 ## Author
 
-Seraphina Quinn · GitHub @wuSeraphina Quinn105-jpg · MarlysVervaeke@outlook.com
+Seraphina Quinn · GitHub @wushiyi105-jpg · MarlysVervaeke@outlook.com

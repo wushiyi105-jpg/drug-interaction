@@ -102,4 +102,4 @@ tests/            契约、模型门禁、端到端流程
 
 ## 作者
 
-Seraphina Quinn · GitHub @wuSeraphina Quinn105-jpg · MarlysVervaeke@outlook.com
+Seraphina Quinn · GitHub @wushiyi105-jpg · MarlysVervaeke@outlook.com
