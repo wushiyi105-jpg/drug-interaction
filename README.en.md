@@ -26,4 +26,4 @@ uvicorn drug_interaction.iface.web:app --reload
 
 ## Author
 
-Xiaomi · GitHub @wushiyi105-jpg · 17612850106
+Seraphina Quinn · GitHub @wuSeraphina Quinn105-jpg · MarlysVervaeke@outlook.com

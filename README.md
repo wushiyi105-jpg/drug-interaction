@@ -102,4 +102,4 @@ tests/            契约、模型门禁、端到端流程
 
 ## 作者
 
-小米 · GitHub @wushiyi105-jpg · 17612850106
+Seraphina Quinn · GitHub @wuSeraphina Quinn105-jpg · MarlysVervaeke@outlook.com
