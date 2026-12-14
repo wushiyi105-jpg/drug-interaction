@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from collections.abc import Callable
@@ -102,8 +103,8 @@ class ToolRegistry:
         observation = handler(args)
         return {
             "tool": name,
-            "args": args,
-            "observation": observation,
+            "args": copy.deepcopy(args),
+            "observation": copy.deepcopy(observation),
             "observation_sha256": _sha(observation),
         }
 

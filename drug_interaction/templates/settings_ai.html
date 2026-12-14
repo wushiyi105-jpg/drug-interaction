@@ -4,26 +4,40 @@
   <div>
     <p class="eyebrow">AI 设置 · BYOK</p>
     <h1>运行时模型由你配置</h1>
-    <p class="muted">Key 只在本机 SQLite 加密保存，页面只显示尾四位；不会写入报告、日志或提交。</p>
+    <p class="muted">Key 只在本机 SQLite 加密保存，页面只显示尾四位；不会写入报告、日志或提交。外部环境变量按“环境优先”实时覆盖，保存或清除应用 Key 不会改写进程环境。</p>
   </div>
 </section>
 
 <section class="panel">
-  <h2>当前配置</h2>
+  <h2>生效配置（每次调用实时解析）</h2>
+  <table class="stack">
+    <thead><tr><th>项</th><th>值</th><th>来源</th></tr></thead>
+    <tbody>
+      <tr><td data-label="项">Base URL</td><td data-label="值">{{ view.effective_base_url or '未设置' }}</td><td data-label="来源">{{ {'env':'环境变量','app':'应用保存','mixed':'混合','none':'未设置'}.get(view.base_url_source, view.base_url_source) }}</td></tr>
+      <tr><td data-label="项">模型</td><td data-label="值">{{ view.effective_model or '未设置' }}</td><td data-label="来源">{{ {'env':'环境变量','app':'应用保存','mixed':'混合','none':'未设置'}.get(view.model_source, view.model_source) }}</td></tr>
+      <tr><td data-label="项">Key</td><td data-label="值">{{ view.effective_key_masked or '未设置' }}</td><td data-label="来源">{{ {'env':'环境变量','app':'应用保存','mixed':'混合','none':'未设置'}.get(view.key_source, view.key_source) }}</td></tr>
+      <tr><td data-label="项">超时</td><td data-label="值">{{ view.effective_timeout }} 秒</td><td data-label="来源">{{ '环境变量' if 'LLM_TIMEOUT' in view.env_fields else ('应用保存' if view.effective_timeout else '默认') }}</td></tr>
+      <tr><td data-label="项">总体来源</td><td data-label="值" colspan="2">{{ {'env':'环境变量','app':'应用保存','mixed':'混合','none':'未设置'}.get(view.source, view.source) }}{% if view.env_fields %}（已生效外部字段：{{ view.env_fields|join('、') }}）{% endif %}</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">页面“保存”只写应用数据库；上方生效值若显示“环境变量”，说明该字段由当前进程外部注入，清除应用 Key 不会删除它。</p>
+</section>
+
+<section class="panel">
+  <h2>应用保存值</h2>
   <table class="stack">
     <thead><tr><th>项</th><th>值</th></tr></thead>
     <tbody>
       <tr><td data-label="项">Base URL</td><td data-label="值">{{ view.base_url or '未设置' }}</td></tr>
       <tr><td data-label="项">模型</td><td data-label="值">{{ view.model or '未设置' }}</td></tr>
       <tr><td data-label="项">Key</td><td data-label="值">{{ view.key_masked or '未设置' }}</td></tr>
-      <tr><td data-label="项">来源</td><td data-label="值">{{ '本机设置' if view.source == 'database' else '环境变量' }}</td></tr>
       <tr><td data-label="项">更新时间</td><td data-label="值">{{ view.updated_at or '—' }}</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="panel">
-  <h2>保存</h2>
+  <h2>保存（仅应用配置）</h2>
   <form id="settings-form">
     <label class="field">Base URL
       <input id="base-url" name="base_url" placeholder="https://api.example.com/v1" value="{{ view.base_url }}" required>
@@ -36,8 +50,8 @@
     </label>
     <div class="actions">
       <button class="btn primary" type="submit">保存</button>
-      <button class="btn" id="probe" type="button">探测连通性</button>
-      <button class="btn danger" id="clear" type="button">清除 Key</button>
+      <button class="btn" id="probe" type="button">探测生效配置</button>
+      <button class="btn danger" id="clear" type="button">清除应用 Key</button>
     </div>
   </form>
   <div id="status" class="status" role="status"></div>

@@ -1,8 +1,8 @@
-# 阶段 C 自检（2026-12-12）
+# 阶段 C 自检（2026-12-12）· 0.4.1 整改
 
 - 批次：`next40-20261210`
 - 任务：`next40-06-drug-interaction-20261210`
-- 版本：`0.4.0`
+- 版本：`0.4.0`（阶段 C）；`0.4.1`（DI-R1/R2/R3 整改）
 - 自评：**85 / 100**
 
 | 维度 | 分 | 依据 |
@@ -27,6 +27,12 @@
 
 - 1280：落地、工作台、详情、模型对照、BYOK；390：工作台、详情。
 - 截图时 `innerWidth == scrollWidth`，移动端候选长 JSON 已用 `table-layout: fixed` + `overflow-wrap: anywhere` 消除横向溢出。
+
+## 0.4.1 整改（2026-12-14）
+
+- DI-R1：确认时重建 draft 和三段 SHA；`validate_plan` 逐工具重放、核观测 SHA/错误文本；agent 的 summary/explanation/capabilities 从轨迹重建，base/agent 请求 SHA 与版本绑定；增加随机 SHA、改观测、改 summary/explanation、stage relabel 负例。
+- DI-R2：`effective_config()` 每次实时解析，环境优先；保存/清除只改应用库；设置页显示生效值与应用值；同一进程双合成端点 A/B/clear 业务调用测试。
+- DI-R3：唯一键改为 `(case_id,input_sha256,output_sha256)` 并迁移旧表；新增同输入双合法 final 的实际 JSON/Markdown/计划/exchange、失败恢复、下载字节 SHA 和 manifest；本轮仅本地合成冒烟与 ruff/compile，测试结果以远端同 SHA CI 为准。
 
 ## 未做
 

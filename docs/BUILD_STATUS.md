@@ -5,8 +5,8 @@
 - 建仓时间：2026-12-10T01:11:05+08:00
 - 阶段 B 完成时间：2026-12-10
 - 阶段 C 完成时间：2026-12-12
-- 版本：0.4.0
+- 版本：0.4.1（阶段 C 0.4.0；本次 DI-R1/R2/R3 整改）
 - 基础模型闭环：已完成（硬事实 → 规划查证 → 判读 → 门禁 → 确认 → 导出）
-- 当前可运行：CLI intake/agent/review/confirm/show/export/doctor；Web 7 页与 API；BYOK 设置；SQLite 幂等存储
-- 当前测试：契约（输入/隐私/硬事实/候选）、模型门禁（16 类违规）、规划协议（tool-or-final、步数、工具错误、final 前置）、端到端流程（CLI/Web + 合成 HTTP 端点 + 队列式多轮规划）
-- 下一步：等待批次统一 Codex 审核
+- 当前可运行：CLI intake/agent/review/confirm/show/export/doctor；Web 7 页与 API；BYOK 设置；SQLite 三列幂等存储
+- 当前测试：契约（输入/隐私/硬事实/候选）、模型门禁（16 类违规）、规划协议（tool-or-final、步数、工具错误、final 前置、逐工具重放）、端到端流程（CLI/Web + 合成 HTTP 端点 + 队列式多轮规划）、同输入双 final 与设置双端点证据
+- 下一步：推送 0.4.1 并等待同 SHA 远端 CI、Codex DI-R1/R2/R3 复验

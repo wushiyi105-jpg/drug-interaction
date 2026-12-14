@@ -14,7 +14,6 @@ from fastapi.templating import Jinja2Templates
 
 from drug_interaction import __version__
 from drug_interaction.domain.ai_settings import (
-    apply_env,
     clear_key,
     probe_saved,
     save_settings,
@@ -46,21 +45,11 @@ app = FastAPI(title="用药互查", version=__version__)
 templates = Jinja2Templates(directory=str(PKG / "templates"))
 app.mount("/static", StaticFiles(directory=str(PKG / "static")), name="static")
 
-_state: dict[str, bool] = {"env": False}
-
 STANCE_LABELS = {
     "action_required": "需药师行动",
     "monitor": "继续观察",
     "insufficient_data": "数据不足",
 }
-
-
-@app.middleware("http")
-async def lazy_settings(request: Request, call_next: Any) -> Any:
-    if not _state["env"]:
-        _state["env"] = True
-        apply_env()
-    return await call_next(request)
 
 
 def _sample_case() -> dict[str, Any]:

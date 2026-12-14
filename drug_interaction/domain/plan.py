@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from typing import Any
@@ -45,6 +46,7 @@ def _step_record(
         "observation": observation,
         "observation_sha256": observation_sha256,
         "error": error,
+        "output": payload.get("output") if action == "final" else None,
     }
 
 
@@ -122,30 +124,140 @@ def run_plan(
     raise PlanStepLimitError(f"plan exceeded {max_steps} steps without final")
 
 
-def validate_plan(trace: Any, output: Any, draft: dict[str, Any]) -> list[dict[str, Any]]:
+def _trace_keys(item: Any, index: int) -> dict[str, Any]:
+    if not isinstance(item, dict):
+        raise PlanError(f"trace[{index}] must be an object")
+    expected = {
+        "step",
+        "action",
+        "tool",
+        "args",
+        "reason",
+        "ok",
+        "observation",
+        "observation_sha256",
+        "error",
+        "output",
+    }
+    if set(item) != expected:
+        raise PlanError(f"trace[{index}] keys must be exactly {sorted(expected)}")
+    return item
+
+
+def _observation_digest(observation: dict[str, Any]) -> str:
+    payload = json.dumps(observation, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def validate_plan(
+    trace: Any,
+    output: Any,
+    draft: dict[str, Any],
+    case: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Validate the entire plan and replay every tool when case is provided."""
     if not isinstance(trace, list) or not trace:
         raise PlanError("plan trace must be a non-empty array")
     if not isinstance(output, dict):
         raise PlanError("plan output must be an object")
     checked_output = validate_model_output(output, draft)
-    last = trace[-1]
-    if not isinstance(last, dict) or last.get("action") != "final" or last.get("ok") is not True:
+    registry = ToolRegistry(draft, case) if case is not None else None
+    successful_tools: list[str] = []
+    final_index = None
+    saw_final = False
+    for index, raw in enumerate(trace, start=1):
+        item = _trace_keys(raw, index - 1)
+        if item["step"] != index:
+            raise PlanError("plan steps must be consecutive starting at 1")
+        action = item["action"]
+        if action not in {"tool", "final"}:
+            raise PlanError(f"trace[{index - 1}] action must be tool or final")
+        if saw_final:
+            raise PlanError("final must be the last step")
+        if action == "tool":
+            if final_index is not None:
+                raise PlanError("tool step after final is not allowed")
+            if not isinstance(item["tool"], str) or not item["tool"].strip():
+                raise PlanError(f"trace[{index - 1}].tool must be a non-empty string")
+            if not isinstance(item["args"], dict):
+                raise PlanError(f"trace[{index - 1}].args must be an object")
+            if not isinstance(item["reason"], str) or not item["reason"].strip():
+                raise PlanError(f"trace[{index - 1}].reason must be a non-empty string")
+            if item["output"] is not None:
+                raise PlanError("tool step must not carry final output")
+            if item["ok"] is True:
+                observation = item["observation"]
+                if not isinstance(observation, dict):
+                    raise PlanError("tool step must carry an observation object")
+                expected_sha = item["observation_sha256"]
+                if not isinstance(expected_sha, str) or not expected_sha:
+                    raise PlanError("tool step must carry observation_sha256")
+                if _observation_digest(observation) != expected_sha:
+                    raise PlanError("tool observation sha256 does not match observation")
+                successful_tools.append(item["tool"])
+                if registry is not None:
+                    try:
+                        replayed = registry.call(item["tool"], dict(item["args"]))
+                    except ToolError as exc:
+                        raise PlanError(
+                            f"successful tool {item['tool']} does not replay: "
+                            f"{type(exc).__name__}: {exc}"
+                        ) from exc
+                    if replayed["observation"] != observation:
+                        raise PlanError("tool observation does not match replayed tool result")
+                    if replayed["observation_sha256"] != expected_sha:
+                        raise PlanError(
+                            "tool observation sha256 does not match replayed result"
+                        )
+            elif item["ok"] is False:
+                if not isinstance(item["error"], str) or not item["error"]:
+                    raise PlanError("failed tool step must carry an error")
+                if item["observation"] is not None or item["observation_sha256"]:
+                    raise PlanError("failed tool step must not carry an observation")
+                if registry is not None:
+                    try:
+                        registry.call(item["tool"], dict(item["args"]))
+                    except ToolError as exc:
+                        expected_error = f"{type(exc).__name__}: {exc}"
+                        if item["error"] != expected_error:
+                            raise PlanError("failed tool error does not match replay") from exc
+                    else:
+                        raise PlanError("failed tool step unexpectedly replays successfully")
+            else:
+                raise PlanError("trace.ok must be a boolean")
+        else:
+            if final_index is not None:
+                raise PlanError("plan must contain exactly one final step")
+            if item["ok"] is not True:
+                raise PlanError("final step must succeed")
+            if item["tool"] is not None or item["args"] != {}:
+                raise PlanError("final step must not carry tool or args")
+            if item["observation"] is not None or item["observation_sha256"]:
+                raise PlanError("final step must not carry a tool observation")
+            if not isinstance(item["reason"], str) or not item["reason"].strip():
+                raise PlanError("final step reason must be a non-empty string")
+            if not successful_tools:
+                raise PlanError("plan must contain at least one successful tool call")
+            if not isinstance(item["output"], dict):
+                raise PlanError("final step must carry output")
+            if validate_model_output(item["output"], draft) != output:
+                raise PlanError("final output does not match confirmed review")
+            final_index = index
+            saw_final = True
+    if final_index is None:
         raise PlanError("plan must end with a successful final step")
-    tool_steps = [
-        item
-        for item in trace
-        if isinstance(item, dict) and item.get("action") == "tool" and item.get("ok")
-    ]
-    if not tool_steps:
-        raise PlanError("plan must contain at least one successful tool call")
-    for item in tool_steps:
-        if not isinstance(item.get("observation_sha256"), str) or not item["observation_sha256"]:
-            raise PlanError("tool step must carry observation_sha256")
-        if not isinstance(item.get("observation"), dict):
-            raise PlanError("tool step must carry an observation object")
     if len(trace) > TOOL_STEP_LIMIT:
         raise PlanError(f"plan trace exceeds {TOOL_STEP_LIMIT} steps")
     return checked_output
+
+
+def planner_request_sha256(draft: dict[str, Any], case: dict[str, Any]) -> str:
+    """Reproduce the initial planner request hash from draft and registry."""
+    from drug_interaction.domain.analysis import sha256_value
+    from drug_interaction.domain.model import planner_messages
+
+    probe_state = {"step": 1, "tools": ToolRegistry(draft, case).describe(), "trace": []}
+    return sha256_value(planner_messages(draft, probe_state))
 
 
 def plan_summary(trace: list[dict[str, Any]]) -> dict[str, Any]:

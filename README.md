@@ -66,11 +66,11 @@ uvicorn drug_interaction.iface.web:app --reload
 
 ## 运行时模型与 BYOK
 
-模型必须支持 OpenAI 兼容 `chat/completions` 与 JSON 输出。配置优先级：`/settings/ai` 保存的本机设置 > 环境变量 `LLM_BASE_URL/LLM_MODEL/LLM_API_KEY`。Key 用 `v1:nonce:ct` 异或密封存 SQLite，探测连通性只发一次最小请求，失败回 502 且不写正式复核单。
+模型必须支持 OpenAI 兼容 `chat/completions` 与 JSON 输出。配置优先级：非空环境变量（`LLM_BASE_URL/LLM_MODEL/LLM_API_KEY/LLM_TIMEOUT`）> `/settings/ai` 保存的本机设置。每次业务调用、设置页和探测都实时解析有效配置；保存/清除只改应用 SQLite，不改进程环境。Key 用 `v1:nonce:ct` 异或密封存 SQLite，探测连通性只发一次最小请求，失败回 502 且不写正式复核单。
 
 ## 确认门禁
 
-确认前重算硬事实并核对三段哈希（input / hard_facts / model_output）与模型运行记录；不一致即拒绝。正式记录按 `(case_id, input_sha256)` 幂等，同一输入重复确认返回同一条记录。
+确认前从原 case 重建完整草稿并核对三段哈希（input / hard_facts / model_output）、`stage`/`bundle_version`/`artifact_kind`/`model_task` 与模型运行记录；agent 计划逐工具重放、核观测 SHA/错误文本，并从轨迹重建 summary/explanation/capabilities；不一致即拒绝。正式记录按 `(case_id, input_sha256, output_sha256)` 幂等，同一输入不同合法模型输出分成不同记录，同一三元组重复确认返回同一条记录。
 
 ## 目录
 
